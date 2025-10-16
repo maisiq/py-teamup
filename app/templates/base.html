@@ -1,0 +1,200 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}UNKNOWN{% endblock title %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <!-- Верхнее меню -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            TeamUP
+        </div>
+        <div class="navbar-menu">
+            <ul class="nav-links">
+                <li><a href="{% url 'task:user' %}">Мои задачи</a></li>
+                <li><a href="{% url 'project:list' %}">Проекты</a></li>
+                <li><a href="{% url 'team:list' %}">Команды</a></li>
+
+                {% if user.is_authenticated %}
+                    <form method="post" action="{% url 'users:logout' %}">
+                        {% csrf_token %}
+                        <li><input type="submit" value="Выйти" class="nav-links" /></li>
+                    </form>
+                {% else %}
+                    <li><a href="{% url 'users:signin' %}">Вход</a></li>
+                {% endif %}
+            </ul>
+
+        </div>
+    </nav>
+
+    <!-- Область для уведомлений -->
+    <div id="notificationArea"></div>
+
+    <!-- Основной контент -->
+    <div class="main-content">
+        {% block content %}{% endblock content %}
+    </div>
+
+    <script>
+        const url = `${window.location.protocol}//${window.location.host}`
+
+        class WebSocketManager {
+            constructor() {
+                this.socket = null;
+                this.processedMessages = new Set();
+                this.init();
+            }
+
+            init() {
+                this.connect();
+            }
+
+            connect() {
+                const wsScheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${wsScheme}//${window.location.host}/ws/notifications/`;
+                
+                try {
+                    this.socket = new WebSocket(wsUrl);
+
+                    this.socket.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                        this.handleMessage(data);
+                    };
+
+                    this.socket.onerror = (error) => {
+                        console.error('WebSocket ошибка:', error);
+                        this.updateConnectionStatus('Ошибка подключения', 'red');
+                    };
+
+                } catch (error) {
+                    console.error('Ошибка создания WebSocket:', error);
+                }
+            }
+
+            handleMessage(data) {
+                switch(data.type) {
+                    // Показываем уведомление
+                    case 'notification':
+                        this.ackNotification(data.notification_id);
+                        this.showNotification(data);
+                        this.addTask(data.data)
+                        break;
+                }
+            }
+
+            findTaskElement(taskId) {
+                const allTasks = document.querySelectorAll('[data-task-id]');
+                return Array.from(allTasks).find(taskEl => 
+                    taskEl.dataset.taskId === taskId
+                );
+            }
+
+            addTask(data) {
+                const taskContainer = document.querySelector(".tasks-container")
+                if (!taskContainer) {
+                    return
+                }
+
+                const existingTask = this.findTaskElement(data.id);
+                if (existingTask) {
+                    console.log('Задача уже в DOM, пропускаем:', data.id);
+                    return;
+                }
+
+                const taskBlock = document.createElement("div")
+                taskBlock.className = "task-block"
+                taskBlock.dataset.taskId = data.id;
+                
+                const taskTitle = document.createElement("div")
+                taskTitle.className = "task-title"
+                
+                const titleLink = document.createElement("a")
+                titleLink.href = `${url}/tasks/${data.id}`
+                titleLink.textContent = data.name
+
+                const taskProject = document.createElement("div")
+                taskProject.className = "task-project"
+                taskProject.textContent = ` [${data.project}]`
+                
+                taskTitle.appendChild(titleLink)
+                
+                const taskContent = document.createElement("div")
+                taskContent.className = "task-content"
+                
+                const deadline = document.createElement("b")
+                deadline.textContent = "Deadline: "
+                const dateText = document.createTextNode(data.deadline_at)
+                
+                taskContent.appendChild(deadline)
+                taskContent.appendChild(dateText)
+                
+                if (data.is_owner) {
+                    const editBtn = document.createElement("a")
+                    editBtn.href = `${url}/${data.id}/edit`
+                    editBtn.className = "btn btn-sm btn-outline-primary"
+                    editBtn.textContent = "✏️"
+                    taskTitle.appendChild(editBtn)
+                }
+                
+                taskBlock.appendChild(taskTitle)
+                taskBlock.appendChild(taskProject)
+                taskBlock.appendChild(taskContent)
+                
+                taskBlock.style.opacity = "0"
+                taskContainer.appendChild(taskBlock)
+                
+                // Анимация появления
+                setTimeout(() => {
+                    taskBlock.style.transition = "opacity 0.3s ease"
+                    taskBlock.style.opacity = "1"
+                }, 10)
+            }
+
+            showNotification(data) {
+                const notificationArea = document.getElementById('notificationArea');
+                const notification = document.createElement('div');
+                notification.className = `notification ${data.type}`;
+                notification.textContent = data.message;
+
+                notificationArea.appendChild(notification);
+
+                // Показываем уведомление
+                setTimeout(() => notification.classList.add('show'), 100);
+
+                // Убираем уведомление через 5 секунд
+                setTimeout(() => {
+                    notification.classList.remove('show');
+                    setTimeout(() => {
+                        if (notification.parentNode) {
+                            notification.parentNode.removeChild(notification);
+                        }
+                    }, 300);
+                }, 10000);
+            }
+
+            ackNotification(id) {
+                this.sendMessage({
+                    'type': 'notification_ack',
+                    'notification_id': id
+                })
+            }
+
+            sendMessage(message) {
+                if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+                    this.socket.send(JSON.stringify(message));
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            window.wsManager = new WebSocketManager();
+        });
+    </script>
+</body>
+</html>

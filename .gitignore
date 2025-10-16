@@ -1,0 +1,6 @@
+.env
+!.env-empty
+__pycache__/
+__pytest__/
+.venv
+db.sqlite3

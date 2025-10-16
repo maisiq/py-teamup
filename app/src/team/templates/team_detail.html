@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Команда{% endblock title %}
+{% block content %}
+<h1>{{team.name}}</h1>
+ <div class="tasks-container">
+        <div class="task-block">
+            <div class="task-title">
+                {% if team.admin == user %}
+                    <a href="{% url 'team:update' team.pk %}" class="btn btn-sm btn-outline-primary">✏️ Редактировать</a>
+                {% endif %}
+            </div>
+            <div class="task-content" id="task1">
+                    <hr>
+                    {% for user in team.members.all %}
+                        {{user}}<br>
+                    {% empty %}
+                        В команде никого нет
+                    {% endfor %}
+                    <hr>
+                    {% for project in team.projects.all %}
+                        <a href="{% url 'project:detail' project.pk %}">{{project}}</a><br>
+                    {% empty %}
+                        У команды нет проектов
+                    {% endfor %}
+            </div>
+        </div>
+</div>
+{% endblock content %}

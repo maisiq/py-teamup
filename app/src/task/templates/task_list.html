@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Мои задачи{% endblock title %}
+{% block content %}
+    <h1>Мои задачи</h1>
+    <div>
+        <a href="{% url 'task:create' %}" class="btn btn-sm btn-outline-primary">Создать задачу</a>
+    </div>
+    <div class="tasks-container">
+        {% for task in tasks %}
+            <div class="task-block" data-task-id="{{task.id}}">
+                <div class="task-title">
+                    <a href="{% url 'task:detail' task.pk %}">{{task.title}}</a>{% if task.owner == user or user in task.executors.all %}<a href="{% url 'task:update' task.pk %}" class="btn btn-sm btn-outline-primary">✏️</a>
+                    {% endif %}
+                </div>
+                <div class="task-project">[{{task.project.name}}]</div>
+                <div class="task-content" >
+                    <b>Deadline:</b> {{task.get_deadline_as_str}} (МСК)
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% endblock content %}

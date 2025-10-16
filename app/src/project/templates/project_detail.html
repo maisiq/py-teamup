@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %} {{project.name}} {% endblock title %}
+{% block content %}
+    <h1>Мои проекты</h1>
+    <div>
+        <a href="{% url 'task:create' %}" class="btn btn-sm btn-outline-primary">Создать задачу</a>
+    </div>
+    <div class="tasks-container">
+        <div class="task-block">
+            <div class="task-title">
+                {{project.name}}
+                {% if project.team.admin == user %}
+                    <a href="{% url 'project:update' project.pk %}" class="btn btn-sm btn-outline-primary">✏️ Редактировать</a>
+                {% endif %}
+            </div>
+            <div class="task-content" id="task1">
+                    {% for task in project.tasks.all %}
+                        <a href="{% url 'task:detail' task.pk %}">{{task}}</a><br>
+                    {% empty %}
+                        Вы пока не создали ни одной задачи
+                    {% endfor %}
+                    <hr>
+                    {% for user in project.members.all %}
+                        {{user}}<br>
+                    {% empty %}
+                        Над проектом никто не работает
+                    {% endfor %}
+            </div>
+        </div>
+    </div>
+{% endblock content %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Задача{% endblock title %}
+{% block content %}
+<h1>{{task.name}}</h1>
+
+ <div class="tasks-container">
+        <div class="task-block">
+            <div class="task-title">
+                Описание: {{task.description}}<br>
+                Дедлайн: {{task.deadline_at}}<br>
+                Статус задачи: {{task.status}}<br>
+                <br>
+                {% if task.status == 'notok' %}
+                    <form action="{% url 'task:status' task.pk %}" method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="task_id" value="{{task.id}}">
+                        <input type="submit" value="Отметить как выполненную" class="btn btn-sm btn-outline-primary" />
+                    </form>
+                {% endif %}
+                {% if task.team.admin == user %}
+                    <a href="{% url 'task:update' task.pk %}" class="btn btn-sm btn-outline-primary">✏️ Редактировать</a>
+                {% endif %}
+            </div>
+            <div class="task-content" id="task1">
+                    <hr>
+                    {% for user in task.executors.all %}
+                        {{user}}<br>
+                    {% empty %}
+                        Над проектом никто не работает
+                    {% endfor %}
+            </div>
+        </div>
+</div>
+{% endblock content %}
